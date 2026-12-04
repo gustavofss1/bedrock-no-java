@@ -1,5 +1,7 @@
 package com.bedrocknojava.bedrockui.mixin;
 
+import com.bedrocknojava.bedrockui.screen.BedrockCraftingPanel;
+import com.bedrocknojava.bedrockui.screen.BedrockStyle;
 import com.bedrocknojava.bedrockui.touch.TouchControls;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
@@ -70,6 +72,12 @@ public abstract class AbstractContainerScreenMixin extends Screen {
             bedrockui$consumed = true;
             this.onClose();
             cir.setReturnValue(true);
+            return;
+        }
+        BedrockCraftingPanel panel = BedrockCraftingPanel.get(this);
+        if (button == 0 && panel != null && panel.press(x, y)) {
+            bedrockui$consumed = false;
+            cir.setReturnValue(true);
         }
     }
 
@@ -112,6 +120,11 @@ public abstract class AbstractContainerScreenMixin extends Screen {
 
     @Inject(method = "mouseDragged", at = @At("HEAD"), cancellable = true)
     private void bedrockui$onDrag(double x, double y, int button, double dx, double dy, CallbackInfoReturnable<Boolean> cir) {
+        BedrockCraftingPanel panel = BedrockCraftingPanel.get(this);
+        if (button == 0 && panel != null && panel.drag(x, y)) {
+            cir.setReturnValue(true);
+            return;
+        }
         if (bedrockui$consumed && button == 0) {
             cir.setReturnValue(true);
         }
@@ -119,6 +132,11 @@ public abstract class AbstractContainerScreenMixin extends Screen {
 
     @Inject(method = "mouseReleased", at = @At("HEAD"), cancellable = true)
     private void bedrockui$onRelease(double x, double y, int button, CallbackInfoReturnable<Boolean> cir) {
+        BedrockCraftingPanel panel = BedrockCraftingPanel.get(this);
+        if (button == 0 && panel != null && panel.release(x, y)) {
+            cir.setReturnValue(true);
+            return;
+        }
         if (!bedrockui$consumed || button != 0) {
             return;
         }
@@ -241,10 +259,25 @@ public abstract class AbstractContainerScreenMixin extends Screen {
 
     // ----------------------------------------------------------------- desenho
 
+    /** Barra de título e painel de receitas do layout Bedrock, antes do fundo da tela. */
+    @Inject(method = "renderBackground",
+            at = @At(value = "INVOKE",
+                    target = "Lnet/minecraft/client/gui/screens/inventory/AbstractContainerScreen;renderBg(Lnet/minecraft/client/gui/GuiGraphics;FII)V"))
+    private void bedrockui$renderPanelBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
+        BedrockCraftingPanel panel = BedrockCraftingPanel.get(this);
+        if (panel != null) {
+            panel.renderBackground(g);
+        }
+    }
+
     @Inject(method = "render", at = @At("TAIL"))
     private void bedrockui$render(GuiGraphics g, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
         if (!TouchControls.isEnabled()) {
             return;
+        }
+        BedrockCraftingPanel panel = BedrockCraftingPanel.get(this);
+        if (panel != null) {
+            panel.render(g, mouseX, mouseY);
         }
         g.pose().pushPose();
         g.pose().translate(0, 0, 300);
@@ -263,10 +296,7 @@ public abstract class AbstractContainerScreenMixin extends Screen {
         // Botão X para fechar.
         int x0 = bedrockui$closeX();
         int y0 = bedrockui$closeY();
-        boolean hover = bedrockui$overClose(mouseX, mouseY);
-        g.fill(x0, y0, x0 + CLOSE_SIZE, y0 + CLOSE_SIZE, 0xFF1E1E1E);
-        g.fill(x0 + 1, y0 + 1, x0 + CLOSE_SIZE - 1, y0 + CLOSE_SIZE - 1, hover ? 0xFFDADADA : 0xFFC6C6C6);
-        g.fill(x0 + 1, y0 + CLOSE_SIZE - 2, x0 + CLOSE_SIZE - 1, y0 + CLOSE_SIZE - 1, 0xFF8B8B8B);
+        BedrockStyle.button(g, x0, y0, CLOSE_SIZE, CLOSE_SIZE, false);
         String label = "x";
         g.drawString(font, label, x0 + (CLOSE_SIZE - font.width(label)) / 2 + 1, y0 + 1, 0xFF3A3A3A, false);
         g.pose().popPose();
@@ -274,11 +304,19 @@ public abstract class AbstractContainerScreenMixin extends Screen {
 
     @Unique
     private int bedrockui$closeX() {
+        BedrockCraftingPanel panel = BedrockCraftingPanel.get(this);
+        if (panel != null) {
+            return panel.closeX(CLOSE_SIZE);
+        }
         return leftPos + imageWidth - CLOSE_SIZE - 3;
     }
 
     @Unique
     private int bedrockui$closeY() {
+        BedrockCraftingPanel panel = BedrockCraftingPanel.get(this);
+        if (panel != null) {
+            return panel.closeY(CLOSE_SIZE);
+        }
         return topPos + 3;
     }
 

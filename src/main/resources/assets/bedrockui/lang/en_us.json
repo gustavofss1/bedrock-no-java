@@ -6,5 +6,11 @@
   "bedrockui.configuration.buttonOpacity": "Button opacity",
   "bedrockui.configuration.lookSensitivity": "Look sensitivity",
   "bedrockui.configuration.holdToBreakMs": "Hold time to break (ms)",
-  "bedrockui.configuration.buildButton": "Build menu button (Effortless)"
+  "bedrockui.configuration.buildButton": "Build menu button (Effortless)",
+  "bedrockui.screen.inventory": "Inventory",
+  "bedrockui.tab.all": "All",
+  "bedrockui.tab.building": "Construction",
+  "bedrockui.tab.equipment": "Equipment",
+  "bedrockui.tab.items": "Items",
+  "bedrockui.tab.redstone": "Redstone"
 }

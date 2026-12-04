@@ -1,5 +1,6 @@
 package com.bedrocknojava.bedrockui;
 
+import com.bedrocknojava.bedrockui.screen.BedrockCraftingPanel;
 import com.bedrocknojava.bedrockui.touch.TouchControls;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
@@ -23,6 +24,7 @@ public final class BedrockUI {
 
         modBus.addListener(BedrockUI::registerGuiLayers);
         NeoForge.EVENT_BUS.addListener(TouchControls::onClientTick);
+        NeoForge.EVENT_BUS.addListener(BedrockCraftingPanel::onScreenInit);
     }
 
     public static ResourceLocation id(String path) {
