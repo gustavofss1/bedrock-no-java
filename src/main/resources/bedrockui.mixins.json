@@ -4,6 +4,7 @@
   "package": "com.bedrocknojava.bedrockui.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "AbstractContainerScreenMixin",
     "InputConstantsMixin",
     "KeyMappingAccessor",
     "MinecraftMixin",

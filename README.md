@@ -2,7 +2,9 @@
 
 Mod para **Minecraft Java 1.21.1 (NeoForge)** que deixa o Java com a interface e os controles de toque do **Bedrock**.
 
-## O que já funciona (v0.1.0): controles de toque
+## O que já funciona (v0.1.0)
+
+### Controles de toque
 
 | Bedrock | No mod |
 |---|---|
@@ -16,6 +18,21 @@ Mod para **Minecraft Java 1.21.1 (NeoForge)** que deixa o Java com a interface e
 | Tocar na hotbar | Troca o slot |
 | Botão `•••` | Abre o inventário |
 | Topo direito | Chat (≡) e pausa (II) |
+
+### Inventário, bancada, baú, fornalha… (todas as telas com slots)
+
+| Bedrock | No mod |
+|---|---|
+| Tocar no item e depois no lugar | O item vai para onde você tocou (com moldura branca no item selecionado) |
+| Tocar num slot que já tem item | Os dois trocam de lugar |
+| Toque duplo no item | Vai na hora para o outro lado (inventário ↔ hotbar, baú ↔ inventário) |
+| Toque duplo no resultado da bancada | Fabrica tudo o que der e manda pro inventário |
+| Segurar o dedo num monte | Pega a metade |
+| Tocar de novo no item / fora da janela | Desmarca (o item volta para o lugar, nada cai no chão) |
+| Botão **X** no canto superior direito | Fecha a tela |
+
+Livro de receitas: toque na receita para preencher a grade e depois no resultado (ou toque duplo no
+resultado para fabricar tudo).
 
 ### Compatibilidade: Effortless Building / Effortless Structure
 
@@ -34,8 +51,8 @@ Configurações em **Mods → Bedrock UI → Config**: ligar/desligar, tamanho, 
 
 ## Próximas etapas
 
-- [ ] Inventário no estilo Bedrock (abas + livro de receitas integrado, toque para fabricar)
-- [ ] Baú, fornalha, bancada e outras telas no layout do Bedrock
+- [x] Inventário, bancada, baú etc.: tocar e tocar para mover, toque duplo, segurar para dividir, botão X
+- [ ] Visual das telas igual ao Bedrock (layout, abas de categorias, tocar na receita já fabrica)
 - [ ] Menu principal, pausa e configurações no estilo Bedrock
 - [ ] Texturas próprias para os botões
 - [ ] Multitoque (andar e olhar ao mesmo tempo): depende da integração com o launcher
