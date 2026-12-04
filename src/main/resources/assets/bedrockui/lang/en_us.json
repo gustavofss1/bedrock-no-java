@@ -1,0 +1,9 @@
+{
+  "bedrockui.configuration.title": "Bedrock UI",
+  "bedrockui.configuration.touch": "Touch controls",
+  "bedrockui.configuration.enabled": "Enable touch controls",
+  "bedrockui.configuration.buttonScale": "Button size",
+  "bedrockui.configuration.buttonOpacity": "Button opacity",
+  "bedrockui.configuration.lookSensitivity": "Look sensitivity",
+  "bedrockui.configuration.holdToBreakMs": "Hold time to break (ms)"
+}

@@ -1,0 +1,9 @@
+{
+  "bedrockui.configuration.title": "Bedrock UI",
+  "bedrockui.configuration.touch": "Controles de toque",
+  "bedrockui.configuration.enabled": "Ativar controles de toque",
+  "bedrockui.configuration.buttonScale": "Tamanho dos botões",
+  "bedrockui.configuration.buttonOpacity": "Opacidade dos botões",
+  "bedrockui.configuration.lookSensitivity": "Sensibilidade da câmera",
+  "bedrockui.configuration.holdToBreakMs": "Tempo segurando para quebrar (ms)"
+}
