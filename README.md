@@ -17,7 +17,9 @@ Mod para **Minecraft Java 1.21.1 (NeoForge)** que deixa o Java com a interface e
 | Segurar parado | Quebrar bloco / atacar |
 | Tocar na hotbar | Troca o slot |
 | Botão `•••` | Abre o inventário |
-| Topo direito | Chat (≡) e pausa (II) |
+| Topo direito | Câmera (olho: 1ª/3ª pessoa), chat e pausa |
+| Botão à esquerda da hotbar | Largar item: toque = um, segurar = o monte todo |
+| Voando no criativo | Botões de subir e descer no lugar do pular (toque duplo no pular para voar/pousar) |
 
 ### Inventário, bancada, baú, fornalha… (todas as telas com slots)
 
@@ -40,6 +42,12 @@ para fazer aparecem primeiro; as que faltam material ficam vermelhas.
 - Arraste o dedo no painel para rolar.
 
 Lapidador, tear e villager: arraste o dedo na lista para rolar.
+
+- **Villager:** barra de título com o nome e o nível; escolha a troca e use o botão verde **Trocar**
+  (toque = troca uma vez, toque duplo = troca tudo o que der).
+- **Mesa de encantamento:** o primeiro toque numa opção só mostra o que ela dá (moldura branca);
+  o segundo toque encanta.
+- **Bigorna:** barra de título com o X.
 
 ### Menus (principal, pausa, opções, lista de mundos/servidores…)
 

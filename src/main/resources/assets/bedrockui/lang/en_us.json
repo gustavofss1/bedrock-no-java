@@ -12,5 +12,7 @@
   "bedrockui.tab.building": "Construction",
   "bedrockui.tab.equipment": "Equipment",
   "bedrockui.tab.items": "Items",
-  "bedrockui.tab.redstone": "Redstone"
+  "bedrockui.tab.redstone": "Redstone",
+  "bedrockui.button.trade": "Trade",
+  "bedrockui.hint.tapAgain": "Tap again to enchant"
 }

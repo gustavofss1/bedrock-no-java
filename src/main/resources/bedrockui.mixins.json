@@ -7,8 +7,10 @@
     "AbstractContainerScreenAccessor",
     "AbstractContainerScreenMixin",
     "AbstractSelectionListMixin",
+    "EnchantmentScreenMixin",
     "InputConstantsMixin",
     "KeyMappingAccessor",
+    "MerchantScreenMixin",
     "MinecraftMixin",
     "MouseHandlerMixin"
   ],

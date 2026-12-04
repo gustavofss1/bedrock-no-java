@@ -14,7 +14,15 @@ public enum TouchButton {
     CHAT,
     PAUSE,
     /** Menu de construção (Effortless Building/Structure), o mesmo que segurar ALT. */
-    BUILD;
+    BUILD,
+    /** Largar o item da mão (toque = um, segurar = o monte todo). */
+    DROP,
+    /** Subir voando (criativo). */
+    FLY_UP,
+    /** Descer voando (criativo). */
+    FLY_DOWN,
+    /** Trocar a câmera: primeira pessoa, terceira por trás, terceira pela frente. */
+    CAMERA;
 
     boolean isDpad() {
         return switch (this) {

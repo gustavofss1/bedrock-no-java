@@ -25,6 +25,9 @@ import net.neoforged.neoforge.client.event.RenderFrameEvent;
  *   <li>Arrastar na tela = olhar em volta; toque rápido = usar/colocar; segurar parado = quebrar/atacar.</li>
  *   <li>Toque na hotbar troca o slot; o botão "•••" abre o inventário.</li>
  *   <li>Chat e pausa no canto superior direito.</li>
+ *   <li>Voando no criativo: botões de subir e descer no lugar do pular.</li>
+ *   <li>Largar item (à esquerda da hotbar): toque = um, segurar = o monte todo.</li>
+ *   <li>Olho no topo: troca a câmera (primeira/terceira pessoa).</li>
  *   <li>Botão de martelo (com Effortless Building/Structure): abre o menu de construção, como segurar ALT.</li>
  * </ul>
  *
@@ -48,6 +51,8 @@ public final class TouchControls {
         boolean world;
         boolean dragging;
         boolean attacking;
+        /** Botão de segurar que já fez sua ação (ex.: largar o monte todo). */
+        boolean holdDone;
         long downTimeMs;
         double startX, startY, lastX, lastY;
     }
@@ -55,7 +60,14 @@ public final class TouchControls {
     private static final Map<Integer, Pointer> POINTERS = new LinkedHashMap<>();
 
     // Teclas que nós mesmos apertamos (para não brigar com o teclado de verdade).
-    private static boolean upHeld, downHeld, leftHeld, rightHeld, jumpHeld, attackHeld;
+    private static boolean upHeld, downHeld, leftHeld, rightHeld, jumpHeld, attackHeld, flyDownHeld;
+    /**
+     * Ticks em que o pulo continua apertado mesmo depois de soltar o dedo: um toque rápido
+     * (menor que um tick) precisa ser "visto" pelo jogo, senão o toque duplo para voar não funciona.
+     */
+    private static int jumpMinTicks;
+    /** Segurar o botão de largar por esse tempo larga o monte todo. */
+    private static final long DROP_STACK_MS = 500;
 
     // Estado para desligar o modo toque em tempo real
     private static boolean wasEnabled;
@@ -147,6 +159,9 @@ public final class TouchControls {
         TouchButton button = LAYOUT.hit(gx, gy);
         if (button != null) {
             p.button = button;
+            if (button == TouchButton.JUMP || button == TouchButton.FLY_UP) {
+                jumpMinTicks = 2;
+            }
             pressOnce(mc, button);
             applyHeldKeys(mc);
             return;
@@ -203,6 +218,9 @@ public final class TouchControls {
                 && System.currentTimeMillis() - p.downTimeMs <= TAP_MAX_MS) {
             click(mc.options.keyUse);
         }
+        if (p.button == TouchButton.DROP && !p.holdDone) {
+            click(mc.options.keyDrop); // toque rápido: larga um
+        }
         applyHeldKeys(mc);
     }
 
@@ -227,9 +245,12 @@ public final class TouchControls {
         }
         wasEnabled = enabled;
         BuildMenuCompat.tick(mc);
+        if (jumpMinTicks > 0 && --jumpMinTicks == 0) {
+            applyHeldKeys(mc);
+        }
 
         if (!isActive()) {
-            if (!POINTERS.isEmpty() || upHeld || downHeld || leftHeld || rightHeld || jumpHeld || attackHeld) {
+            if (!POINTERS.isEmpty() || upHeld || downHeld || leftHeld || rightHeld || jumpHeld || attackHeld || flyDownHeld) {
                 releaseAll(mc);
             }
             return;
@@ -239,6 +260,12 @@ public final class TouchControls {
         long now = System.currentTimeMillis();
         int holdMs = BedrockUIConfig.get(BedrockUIConfig.HOLD_TO_BREAK_MS);
         for (Pointer p : POINTERS.values()) {
+            if (p.button == TouchButton.DROP && !p.holdDone && now - p.downTimeMs >= DROP_STACK_MS) {
+                p.holdDone = true;
+                if (!mc.player.isSpectator() && mc.player.drop(true)) {
+                    mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+                }
+            }
             if (p.world && !p.dragging && !p.attacking && now - p.downTimeMs >= holdMs) {
                 p.attacking = true;
                 click(mc.options.keyAttack);
@@ -257,6 +284,7 @@ public final class TouchControls {
             case CHAT -> click(mc.options.keyChat);
             case PAUSE -> mc.pauseGame(false);
             case BUILD -> BuildMenuCompat.toggle(mc);
+            case CAMERA -> click(mc.options.keyTogglePerspective);
             default -> {
                 // Os de segurar são tratados em applyHeldKeys.
             }
@@ -265,7 +293,7 @@ public final class TouchControls {
 
     /** Recalcula as teclas seguradas a partir de todos os dedos na tela. */
     private static void applyHeldKeys(Minecraft mc) {
-        boolean up = false, down = false, left = false, right = false, jump = false, attack = false;
+        boolean up = false, down = false, left = false, right = false, jump = false, attack = false, flyDown = false;
         for (Pointer p : POINTERS.values()) {
             if (p.attacking) {
                 attack = true;
@@ -286,17 +314,20 @@ public final class TouchControls {
                     up = true;
                     right = true;
                 }
-                case JUMP -> jump = true;
+                case JUMP, FLY_UP -> jump = true;
+                case FLY_DOWN -> flyDown = true;
                 default -> {
                 }
             }
         }
+        jump |= jumpMinTicks > 0;
         upHeld = set(mc.options.keyUp, upHeld, up);
         downHeld = set(mc.options.keyDown, downHeld, down);
         leftHeld = set(mc.options.keyLeft, leftHeld, left);
         rightHeld = set(mc.options.keyRight, rightHeld, right);
         jumpHeld = set(mc.options.keyJump, jumpHeld, jump);
         attackHeld = set(mc.options.keyAttack, attackHeld, attack);
+        flyDownHeld = set(mc.options.keyShift, flyDownHeld, flyDown);
     }
 
     private static boolean set(KeyMapping key, boolean was, boolean now) {
@@ -370,7 +401,7 @@ public final class TouchControls {
                 continue;
             }
             boolean pressed = isPressed(button)
-                    || (button == TouchButton.SNEAK && mc.options.keyShift.isDown())
+                    || (button == TouchButton.SNEAK && mc.options.keyShift.isDown() && !flyDownHeld)
                     || (button == TouchButton.BUILD && BuildMenuCompat.isHeld());
             drawButton(graphics, r, button, pressed, opacity);
         }

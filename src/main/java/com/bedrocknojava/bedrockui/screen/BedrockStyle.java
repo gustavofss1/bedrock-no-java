@@ -1,6 +1,9 @@
 package com.bedrocknojava.bedrockui.screen;
 
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.MerchantScreen;
+import net.minecraft.network.chat.Component;
 
 /** Desenho das peças de interface (painéis, abas, slots) no estilo do Bedrock. */
 public final class BedrockStyle {
@@ -48,5 +51,27 @@ public final class BedrockStyle {
         g.fill(x, y, x + w, y + h, 0xFF1E1E1E);
         g.fill(x + 1, y + 1, x + w - 1, y + h - 1, pressed ? 0xFFA0A0A0 : 0xFFD0D0D0);
         g.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, 0xFF7A7A7A);
+    }
+
+    /** Título da barra: o da tela; no villager, com o nível (Novato, Aprendiz…). */
+    public static Component headerTitle(AbstractContainerScreen<?> screen) {
+        if (screen instanceof MerchantScreen m) {
+            int level = m.getMenu().getTraderLevel();
+            if (level > 0 && level <= 5 && m.getMenu().showProgressBar()) {
+                return Component.translatable("merchant.title", screen.getTitle(),
+                        Component.translatable("merchant.level." + level));
+            }
+        }
+        return screen.getTitle();
+    }
+
+    /** Botão verde de ação (estilo Bedrock), com texto centralizado. */
+    public static void actionButton(GuiGraphics g, net.minecraft.client.gui.Font font, int x, int y, int w, int h,
+                                    Component text, boolean enabled) {
+        g.fill(x, y, x + w, y + h, 0xFF1E1E1E);
+        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, enabled ? 0xFF3C8527 : 0xFF6B6B6B);
+        g.fill(x + 1, y + 1, x + w - 1, y + 2, enabled ? 0xFF6CC349 : 0xFF8B8B8B);
+        g.fill(x + 1, y + h - 3, x + w - 1, y + h - 1, enabled ? 0xFF1D4D13 : 0xFF4A4A4A);
+        g.drawString(font, text, x + (w - font.width(text)) / 2, y + (h - 8) / 2, enabled ? 0xFFFFFFFF : 0xFFB0B0B0, true);
     }
 }

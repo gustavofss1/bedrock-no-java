@@ -7,6 +7,9 @@ import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.AnvilScreen;
+import net.minecraft.client.gui.screens.inventory.EnchantmentScreen;
+import net.minecraft.client.gui.screens.inventory.MerchantScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -46,6 +49,7 @@ public abstract class AbstractContainerScreenMixin extends Screen {
     @Shadow protected int leftPos;
     @Shadow protected int topPos;
     @Shadow protected int imageWidth;
+    @Shadow protected int titleLabelY;
     @Shadow @Final protected AbstractContainerMenu menu;
 
     @Shadow @Nullable protected abstract Slot findSlot(double x, double y);
@@ -74,6 +78,12 @@ public abstract class AbstractContainerScreenMixin extends Screen {
         if (button == 0 && TouchControls.isEnabled() && bedrockui$overClose(x, y)) {
             bedrockui$consumed = true;
             this.onClose();
+            cir.setReturnValue(true);
+            return;
+        }
+        if (button == 0 && bedrockui$overTrade(x, y)) {
+            bedrockui$consumed = true;
+            bedrockui$trade();
             cir.setReturnValue(true);
             return;
         }
@@ -283,7 +293,62 @@ public abstract class AbstractContainerScreenMixin extends Screen {
         BedrockCraftingPanel panel = BedrockCraftingPanel.get(this);
         if (panel != null) {
             panel.renderBackground(g);
+        } else if (bedrockui$hasHeader()) {
+            int hy = topPos - BedrockCraftingPanel.HEADER_H - 2;
+            BedrockStyle.panel(g, leftPos, hy, imageWidth, BedrockCraftingPanel.HEADER_H);
+            Component t = BedrockStyle.headerTitle((AbstractContainerScreen<?>) (Object) this);
+            g.drawString(font, t, leftPos + (imageWidth - font.width(t)) / 2, hy + 5, 0xFF3F3F3F, false);
+            titleLabelY = -10000; // o título vai para a barra (o villager trata o dele à parte)
         }
+    }
+
+    // ----------------------------------------------------------------- villager: botão Trocar
+
+    @Unique private static final int TRADE_W = 48;
+    @Unique private static final int TRADE_H = 15;
+    @Unique private long bedrockui$lastTradeTap;
+
+    @Unique
+    private boolean bedrockui$isMerchant() {
+        return TouchControls.isEnabled() && (Object) this instanceof MerchantScreen;
+    }
+
+    @Unique
+    private boolean bedrockui$overTrade(double x, double y) {
+        if (!bedrockui$isMerchant()) {
+            return false;
+        }
+        int bx = leftPos + 198;
+        int by = topPos + 58;
+        return x >= bx - 2 && x < bx + TRADE_W + 2 && y >= by - 2 && y < by + TRADE_H + 2;
+    }
+
+    /** Toque = troca uma vez (vai pro inventário); toque duplo = troca tudo o que der. */
+    @Unique
+    private void bedrockui$trade() {
+        Slot result = menu.getSlot(2);
+        long now = Util.getMillis();
+        boolean doubleTap = now - bedrockui$lastTradeTap < DOUBLE_TAP_MS;
+        bedrockui$lastTradeTap = doubleTap ? 0 : now;
+        if (!menu.getCarried().isEmpty()) {
+            bedrockui$deselect();
+        }
+        if (doubleTap) {
+            bedrockui$click(result, 0, ClickType.QUICK_MOVE);
+        } else if (result.hasItem()) {
+            bedrockui$click(result, 0, ClickType.PICKUP);
+            bedrockui$stowCarried();
+        }
+        bedrockui$origin = null;
+    }
+
+    /** Bigorna, encantamento e villager ganham a barra de título do Bedrock (se couber). */
+    @Unique
+    private boolean bedrockui$hasHeader() {
+        Object self = this;
+        return TouchControls.isEnabled()
+                && (self instanceof AnvilScreen || self instanceof EnchantmentScreen || self instanceof MerchantScreen)
+                && topPos >= BedrockCraftingPanel.HEADER_H + 4;
     }
 
     @Inject(method = "render", at = @At("TAIL"))
@@ -309,6 +374,12 @@ public abstract class AbstractContainerScreenMixin extends Screen {
             bedrockui$origin = null;
         }
 
+        // Villager: botão verde "Trocar".
+        if (bedrockui$isMerchant()) {
+            BedrockStyle.actionButton(g, font, leftPos + 198, topPos + 58, TRADE_W, TRADE_H,
+                    Component.translatable("bedrockui.button.trade"), menu.getSlot(2).hasItem());
+        }
+
         // Botão X para fechar.
         int x0 = bedrockui$closeX();
         int y0 = bedrockui$closeY();
@@ -324,6 +395,9 @@ public abstract class AbstractContainerScreenMixin extends Screen {
         if (panel != null) {
             return panel.closeX(CLOSE_SIZE);
         }
+        if (bedrockui$hasHeader()) {
+            return leftPos + imageWidth - CLOSE_SIZE - 3;
+        }
         return leftPos + imageWidth - CLOSE_SIZE - 3;
     }
 
@@ -332,6 +406,9 @@ public abstract class AbstractContainerScreenMixin extends Screen {
         BedrockCraftingPanel panel = BedrockCraftingPanel.get(this);
         if (panel != null) {
             return panel.closeY(CLOSE_SIZE);
+        }
+        if (bedrockui$hasHeader()) {
+            return topPos - BedrockCraftingPanel.HEADER_H - 2 + (BedrockCraftingPanel.HEADER_H - CLOSE_SIZE) / 2;
         }
         return topPos + 3;
     }

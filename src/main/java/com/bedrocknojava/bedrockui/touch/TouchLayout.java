@@ -23,6 +23,7 @@ final class TouchLayout {
     private int screenH;
 
     void update(Minecraft mc, boolean showDiagonals) {
+        boolean flying = mc.player != null && mc.player.getAbilities().flying;
         rects.clear();
         screenW = mc.getWindow().getGuiScaledWidth();
         screenH = mc.getWindow().getGuiScaledHeight();
@@ -45,21 +46,34 @@ final class TouchLayout {
         float jump = s * 1.4f;
         float jumpX = screenW - MARGIN - jump;
         float jumpY = screenH - MARGIN - jump - s * 0.6f;
-        rects.put(TouchButton.JUMP, new Rect(jumpX, jumpY, jump, jump));
+        float topOfRight = jumpY;
+        if (flying) {
+            // Voando: no lugar do pular, um botão de subir e outro de descer (como no Bedrock).
+            float upY = jumpY - jump * 0.5f - 1;
+            rects.put(TouchButton.FLY_UP, new Rect(jumpX, upY, jump, jump));
+            rects.put(TouchButton.FLY_DOWN, new Rect(jumpX, jumpY + jump * 0.5f + 1, jump, jump));
+            topOfRight = upY;
+        } else {
+            rects.put(TouchButton.JUMP, new Rect(jumpX, jumpY, jump, jump));
+        }
 
         // Menu de construção (só com Effortless Building/Structure): acima do pular.
         if (BuildMenuCompat.available()) {
-            rects.put(TouchButton.BUILD, new Rect(jumpX + (jump - s) / 2, jumpY - s - 6, s, s));
+            rects.put(TouchButton.BUILD, new Rect(jumpX + (jump - s) / 2, topOfRight - s - 6, s, s));
         }
 
         // "•••" logo à direita da hotbar, como no Bedrock.
         float hotbarRight = screenW / 2f + HOTBAR_WIDTH / 2f;
         rects.put(TouchButton.INVENTORY, new Rect(hotbarRight + 2, screenH - HOTBAR_HEIGHT, 20, HOTBAR_HEIGHT));
+        // Largar item: do outro lado da hotbar.
+        float hotbarLeft = screenW / 2f - HOTBAR_WIDTH / 2f;
+        rects.put(TouchButton.DROP, new Rect(hotbarLeft - 22, screenH - HOTBAR_HEIGHT, 20, HOTBAR_HEIGHT));
 
         // Chat e pausa no topo, à direita.
         float small = s * 0.9f;
         rects.put(TouchButton.PAUSE, new Rect(screenW - MARGIN - small, MARGIN, small, small));
         rects.put(TouchButton.CHAT, new Rect(screenW - MARGIN - 2 * small - 4, MARGIN, small, small));
+        rects.put(TouchButton.CAMERA, new Rect(screenW - MARGIN - 3 * small - 8, MARGIN, small, small));
     }
 
     Rect rect(TouchButton button) {
