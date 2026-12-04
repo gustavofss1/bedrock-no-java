@@ -31,8 +31,26 @@ Mod para **Minecraft Java 1.21.1 (NeoForge)** que deixa o Java com a interface e
 | Tocar de novo no item / fora da janela | Desmarca (o item volta para o lugar, nada cai no chão) |
 | Botão **X** no canto superior direito | Fecha a tela |
 
-Livro de receitas: toque na receita para preencher a grade e depois no resultado (ou toque duplo no
-resultado para fabricar tudo).
+No inventário e na bancada o layout é o do Bedrock: barra de título com o **X**, e o painel de receitas
+sempre aberto à esquerda, com abas (Tudo, Construção, Equipamento, Itens, Redstone). Receitas que dá
+para fazer aparecem primeiro; as que faltam material ficam vermelhas.
+
+- **Tocar na receita** fabrica uma vez e manda o item para o inventário.
+- **Toque duplo na receita** fabrica tudo o que der.
+- Arraste o dedo no painel para rolar.
+
+Lapidador, tear e villager: arraste o dedo na lista para rolar.
+
+### Menus (principal, pausa, opções, lista de mundos/servidores…)
+
+Continuam com o visual do Java, mas ficam usáveis no toque: arrastar o dedo numa lista rola a lista
+(sem apertar o botão que estava embaixo do dedo), e um toque simples clica normal.
+
+### Multitoque (andar e olhar ao mesmo tempo)
+
+Nos launchers compatíveis com o mod **TouchController** (Zalith Launcher 2, Fold Craft Launcher,
+Amethyst…) o Bedrock UI recebe todos os dedos de verdade: dá para segurar o direcional com um dedo e
+olhar, pular ou quebrar com outro. Nos outros launchers funciona com um dedo por vez.
 
 ### Compatibilidade: Effortless Building / Effortless Structure
 
@@ -52,16 +70,19 @@ Configurações em **Mods → Bedrock UI → Config**: ligar/desligar, tamanho, 
 ## Próximas etapas
 
 - [x] Inventário, bancada, baú etc.: tocar e tocar para mover, toque duplo, segurar para dividir, botão X
-- [ ] Visual das telas igual ao Bedrock (layout, abas de categorias, tocar na receita já fabrica)
+- [x] Inventário e bancada no layout do Bedrock (abas de receitas, tocar na receita fabrica)
+- [x] Ícones próprios nos botões de toque
+- [x] Multitoque (launchers compatíveis com TouchController)
+- [x] Menus usáveis no toque (arrastar para rolar)
 - [ ] Menu principal, pausa e configurações no estilo Bedrock
-- [ ] Texturas próprias para os botões
-- [ ] Multitoque (andar e olhar ao mesmo tempo): depende da integração com o launcher
 
-## Limitação atual: um dedo por vez
+## Sobre o multitoque
 
-O Minecraft Java (LWJGL/GLFW) não recebe multitoque. Os launchers de celular (PojavLauncher, Zalith,
-Amethyst) entregam o toque ao jogo como **um mouse**. Por isso, nesta versão você não consegue andar
-e olhar ao mesmo tempo. Para resolver isso vamos precisar integrar com o protocolo de toque do launcher.
+O Minecraft Java (LWJGL/GLFW) não recebe multitoque sozinho: a maioria dos launchers entrega o toque
+como **um mouse**. O multitoque só funciona quando o launcher fala o protocolo do TouchController
+(ele passa a variável `TOUCH_CONTROLLER_PROXY_SOCKET` para o jogo). Se o seu launcher não tiver isso,
+os controles continuam funcionando com um dedo por vez. Não instale o mod TouchController junto: os
+dois disputariam a mesma conexão.
 
 ## Como compilar
 

@@ -41,6 +41,7 @@ public abstract class AbstractContainerScreenMixin extends Screen {
     @Unique private static final long DOUBLE_TAP_MS = 300;
     @Unique private static final long HOLD_TO_SPLIT_MS = 450;
     @Unique private static final int CLOSE_SIZE = 12;
+    @Unique private static final double SCROLL_STEP = 16;
 
     @Shadow protected int leftPos;
     @Shadow protected int topPos;
@@ -59,6 +60,8 @@ public abstract class AbstractContainerScreenMixin extends Screen {
     @Unique private boolean bedrockui$consumed;
     @Unique private boolean bedrockui$pickedThisPress;
     @Unique private long bedrockui$pressTime;
+    /** Arrasto acumulado fora dos slots, convertido em "roda do mouse" (villager, lapidador, tear…). */
+    @Unique private double bedrockui$dragScroll;
 
     protected AbstractContainerScreenMixin(Component title) {
         super(title);
@@ -125,6 +128,18 @@ public abstract class AbstractContainerScreenMixin extends Screen {
             cir.setReturnValue(true);
             return;
         }
+        // Arrastar o dedo numa lista (trocas do villager, receitas do lapidador, padrões do tear)
+        // rola a lista, como a roda do mouse.
+        if (button == 0 && !bedrockui$consumed && TouchControls.isEnabled() && menu.getCarried().isEmpty()) {
+            bedrockui$dragScroll += dy;
+            while (Math.abs(bedrockui$dragScroll) >= SCROLL_STEP) {
+                double step = Math.signum(bedrockui$dragScroll);
+                bedrockui$dragScroll -= step * SCROLL_STEP;
+                this.mouseScrolled(x, y, 0, step);
+            }
+            cir.setReturnValue(true);
+            return;
+        }
         if (bedrockui$consumed && button == 0) {
             cir.setReturnValue(true);
         }
@@ -132,6 +147,7 @@ public abstract class AbstractContainerScreenMixin extends Screen {
 
     @Inject(method = "mouseReleased", at = @At("HEAD"), cancellable = true)
     private void bedrockui$onRelease(double x, double y, int button, CallbackInfoReturnable<Boolean> cir) {
+        bedrockui$dragScroll = 0;
         BedrockCraftingPanel panel = BedrockCraftingPanel.get(this);
         if (button == 0 && panel != null && panel.release(x, y)) {
             cir.setReturnValue(true);

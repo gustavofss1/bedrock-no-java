@@ -1,17 +1,22 @@
 package com.bedrocknojava.bedrockui.touch;
 
+import com.bedrocknojava.bedrockui.BedrockUI;
 import com.bedrocknojava.bedrockui.BedrockUIConfig;
+import com.mojang.blaze3d.systems.RenderSystem;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
 
 /**
- * Controles de toque no estilo do Bedrock (celular).
+ * Controles de toque no estilo do Bedrock (celular), com vários dedos ao mesmo tempo.
  *
  * <ul>
  *   <li>Direcional no canto inferior esquerdo (deslize o dedo entre as setas; o centro agacha).</li>
@@ -20,25 +25,37 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
  *   <li>Arrastar na tela = olhar em volta; toque rápido = usar/colocar; segurar parado = quebrar/atacar.</li>
  *   <li>Toque na hotbar troca o slot; o botão "•••" abre o inventário.</li>
  *   <li>Chat e pausa no canto superior direito.</li>
- *   <li>Botão ⚒ (com Effortless Building/Structure): abre o menu de construção, como segurar ALT.</li>
+ *   <li>Botão de martelo (com Effortless Building/Structure): abre o menu de construção, como segurar ALT.</li>
  * </ul>
+ *
+ * <p>Os toques chegam de dois jeitos: como mouse (um dedo só, qualquer launcher) ou, nos launchers
+ * compatíveis com o TouchController, como vários dedos de verdade ({@link LauncherTouchProxy}).
+ * Com multitoque dá para andar com um dedo e olhar/pular/quebrar com outro.
  */
 public final class TouchControls {
     /** Distância (em pixels da tela) que o dedo precisa andar para virar "arrastar para olhar". */
     private static final double DRAG_THRESHOLD_PX = 12.0;
     /** Toques mais longos que isso, sem arrastar, não contam como "usar". */
     private static final long TAP_MAX_MS = 250;
+    /** Id do "dedo" que vem como mouse. */
+    private static final int MOUSE_POINTER = -1;
 
     private static final TouchLayout LAYOUT = new TouchLayout();
 
-    // Estado do dedo
-    private static boolean pointerDown;
-    private static TouchButton activeButton;
-    private static boolean worldTouch;
-    private static boolean dragging;
-    private static boolean attacking;
-    private static long downTimeMs;
-    private static double startX, startY, lastX, lastY;
+    /** Um dedo na tela. */
+    private static final class Pointer {
+        TouchButton button;
+        boolean world;
+        boolean dragging;
+        boolean attacking;
+        long downTimeMs;
+        double startX, startY, lastX, lastY;
+    }
+
+    private static final Map<Integer, Pointer> POINTERS = new LinkedHashMap<>();
+
+    // Teclas que nós mesmos apertamos (para não brigar com o teclado de verdade).
+    private static boolean upHeld, downHeld, leftHeld, rightHeld, jumpHeld, attackHeld;
 
     // Estado para desligar o modo toque em tempo real
     private static boolean wasEnabled;
@@ -58,24 +75,80 @@ public final class TouchControls {
         return isEnabled() && mc.player != null && mc.level != null && mc.screen == null && mc.getOverlay() == null;
     }
 
-    // ------------------------------------------------------------------ entrada
+    // ------------------------------------------------------------------ entrada pelo mouse (um dedo)
 
     public static void onPointerDown(double rawX, double rawY) {
+        if (LauncherTouchProxy.isConnected()) {
+            return; // o launcher já manda os dedos de verdade
+        }
+        down(MOUSE_POINTER, rawX, rawY);
+    }
+
+    public static void onPointerMove(double rawX, double rawY) {
+        if (!LauncherTouchProxy.isConnected()) {
+            move(MOUSE_POINTER, rawX, rawY);
+        }
+    }
+
+    public static void onPointerUp(double rawX, double rawY) {
+        if (!LauncherTouchProxy.isConnected()) {
+            up(MOUSE_POINTER);
+        }
+    }
+
+    // ------------------------------------------------------------------ entrada pelo launcher (multitoque)
+
+    /** A cada quadro, aplica os toques que chegaram do launcher. */
+    public static void onRenderFrame(RenderFrameEvent.Pre event) {
         Minecraft mc = Minecraft.getInstance();
-        releaseAll(mc);
-        pointerDown = true;
-        startX = lastX = rawX;
-        startY = lastY = rawY;
-        downTimeMs = System.currentTimeMillis();
+        boolean active = isActive();
+        LauncherTouchProxy.Event e;
+        while ((e = LauncherTouchProxy.poll()) != null) {
+            if (!active) {
+                // Com uma tela aberta, quem cuida do toque é a própria tela (via mouse).
+                if (!POINTERS.isEmpty()) {
+                    releaseAll(mc);
+                }
+                continue;
+            }
+            switch (e.type()) {
+                case LauncherTouchProxy.Event.MOVE -> {
+                    double x = e.x() * mc.getWindow().getScreenWidth();
+                    double y = e.y() * mc.getWindow().getScreenHeight();
+                    if (POINTERS.containsKey(e.index())) {
+                        move(e.index(), x, y);
+                    } else {
+                        down(e.index(), x, y);
+                    }
+                }
+                case LauncherTouchProxy.Event.UP -> up(e.index());
+                default -> releaseAll(mc);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ lógica dos dedos
+
+    private static void down(int id, double rawX, double rawY) {
+        Minecraft mc = Minecraft.getInstance();
+        if (POINTERS.containsKey(id)) {
+            up(id);
+        }
+        Pointer p = new Pointer();
+        p.startX = p.lastX = rawX;
+        p.startY = p.lastY = rawY;
+        p.downTimeMs = System.currentTimeMillis();
+        POINTERS.put(id, p);
 
         double gx = toGuiX(mc, rawX);
         double gy = toGuiY(mc, rawY);
-        LAYOUT.update(mc, isMovingForward(mc));
+        LAYOUT.update(mc, isMovingForward());
 
         TouchButton button = LAYOUT.hit(gx, gy);
         if (button != null) {
-            activeButton = button;
-            press(mc, button);
+            p.button = button;
+            pressOnce(mc, button);
+            applyHeldKeys(mc);
             return;
         }
 
@@ -85,48 +158,57 @@ public final class TouchControls {
             return;
         }
 
-        worldTouch = true;
+        p.world = true;
     }
 
-    public static void onPointerMove(double rawX, double rawY) {
+    private static void move(int id, double rawX, double rawY) {
         Minecraft mc = Minecraft.getInstance();
-        double dx = rawX - lastX;
-        double dy = rawY - lastY;
-        lastX = rawX;
-        lastY = rawY;
-        if (!pointerDown) {
+        Pointer p = POINTERS.get(id);
+        if (p == null) {
             return;
         }
+        double dx = rawX - p.lastX;
+        double dy = rawY - p.lastY;
+        p.lastX = rawX;
+        p.lastY = rawY;
 
-        if (activeButton != null && activeButton.isDpad()) {
+        if (p.button != null && p.button.isDpad()) {
             // Deslizar o dedo entre as setas troca a direção, como no Bedrock.
-            LAYOUT.update(mc, isMovingForward(mc));
+            LAYOUT.update(mc, isMovingForward());
             TouchButton under = LAYOUT.hit(toGuiX(mc, rawX), toGuiY(mc, rawY));
-            if (under != null && under != activeButton && under.isDpad()) {
-                release(mc, activeButton);
-                activeButton = under;
-                press(mc, under);
+            if (under != null && under != p.button && under.isDpad()) {
+                p.button = under;
+                applyHeldKeys(mc);
             }
             return;
         }
 
-        if (worldTouch) {
-            if (!dragging && Math.hypot(rawX - startX, rawY - startY) > DRAG_THRESHOLD_PX) {
-                dragging = true;
+        if (p.world) {
+            if (!p.dragging && Math.hypot(rawX - p.startX, rawY - p.startY) > DRAG_THRESHOLD_PX) {
+                p.dragging = true;
             }
-            if (dragging || attacking) {
+            if (p.dragging || p.attacking) {
                 turnCamera(mc, dx, dy);
             }
         }
     }
 
-    public static void onPointerUp(double rawX, double rawY) {
+    private static void up(int id) {
         Minecraft mc = Minecraft.getInstance();
-        if (worldTouch && !dragging && !attacking
-                && System.currentTimeMillis() - downTimeMs <= TAP_MAX_MS) {
+        Pointer p = POINTERS.remove(id);
+        if (p == null) {
+            return;
+        }
+        if (p.world && !p.dragging && !p.attacking
+                && System.currentTimeMillis() - p.downTimeMs <= TAP_MAX_MS) {
             click(mc.options.keyUse);
         }
-        releaseAll(mc);
+        applyHeldKeys(mc);
+    }
+
+    private static void releaseAll(Minecraft mc) {
+        POINTERS.clear();
+        applyHeldKeys(mc);
     }
 
     // ------------------------------------------------------------------ tick
@@ -147,79 +229,81 @@ public final class TouchControls {
         BuildMenuCompat.tick(mc);
 
         if (!isActive()) {
-            if (pointerDown) {
+            if (!POINTERS.isEmpty() || upHeld || downHeld || leftHeld || rightHeld || jumpHeld || attackHeld) {
                 releaseAll(mc);
             }
             return;
         }
 
         // Segurar o dedo parado no mundo = quebrar/atacar.
-        if (worldTouch && !dragging && !attacking
-                && System.currentTimeMillis() - downTimeMs >= BedrockUIConfig.get(BedrockUIConfig.HOLD_TO_BREAK_MS)) {
-            attacking = true;
-            mc.options.keyAttack.setDown(true);
-            click(mc.options.keyAttack);
+        long now = System.currentTimeMillis();
+        int holdMs = BedrockUIConfig.get(BedrockUIConfig.HOLD_TO_BREAK_MS);
+        for (Pointer p : POINTERS.values()) {
+            if (p.world && !p.dragging && !p.attacking && now - p.downTimeMs >= holdMs) {
+                p.attacking = true;
+                click(mc.options.keyAttack);
+                applyHeldKeys(mc);
+            }
         }
     }
 
     // ------------------------------------------------------------------ ações
 
-    private static void press(Minecraft mc, TouchButton button) {
+    /** Botões de um toque só (no momento em que o dedo encosta). */
+    private static void pressOnce(Minecraft mc, TouchButton button) {
         switch (button) {
-            case UP -> mc.options.keyUp.setDown(true);
-            case DOWN -> mc.options.keyDown.setDown(true);
-            case LEFT -> mc.options.keyLeft.setDown(true);
-            case RIGHT -> mc.options.keyRight.setDown(true);
-            case UP_LEFT -> {
-                mc.options.keyUp.setDown(true);
-                mc.options.keyLeft.setDown(true);
-            }
-            case UP_RIGHT -> {
-                mc.options.keyUp.setDown(true);
-                mc.options.keyRight.setDown(true);
-            }
-            case JUMP -> mc.options.keyJump.setDown(true);
             case SNEAK -> toggleSneak(mc);
             case INVENTORY -> click(mc.options.keyInventory);
             case CHAT -> click(mc.options.keyChat);
             case PAUSE -> mc.pauseGame(false);
             case BUILD -> BuildMenuCompat.toggle(mc);
-        }
-    }
-
-    private static void release(Minecraft mc, TouchButton button) {
-        switch (button) {
-            case UP -> mc.options.keyUp.setDown(false);
-            case DOWN -> mc.options.keyDown.setDown(false);
-            case LEFT -> mc.options.keyLeft.setDown(false);
-            case RIGHT -> mc.options.keyRight.setDown(false);
-            case UP_LEFT -> {
-                mc.options.keyUp.setDown(false);
-                mc.options.keyLeft.setDown(false);
-            }
-            case UP_RIGHT -> {
-                mc.options.keyUp.setDown(false);
-                mc.options.keyRight.setDown(false);
-            }
-            case JUMP -> mc.options.keyJump.setDown(false);
             default -> {
-                // Botões de toque único não têm nada para soltar.
+                // Os de segurar são tratados em applyHeldKeys.
             }
         }
     }
 
-    private static void releaseAll(Minecraft mc) {
-        if (activeButton != null) {
-            release(mc, activeButton);
+    /** Recalcula as teclas seguradas a partir de todos os dedos na tela. */
+    private static void applyHeldKeys(Minecraft mc) {
+        boolean up = false, down = false, left = false, right = false, jump = false, attack = false;
+        for (Pointer p : POINTERS.values()) {
+            if (p.attacking) {
+                attack = true;
+            }
+            if (p.button == null) {
+                continue;
+            }
+            switch (p.button) {
+                case UP -> up = true;
+                case DOWN -> down = true;
+                case LEFT -> left = true;
+                case RIGHT -> right = true;
+                case UP_LEFT -> {
+                    up = true;
+                    left = true;
+                }
+                case UP_RIGHT -> {
+                    up = true;
+                    right = true;
+                }
+                case JUMP -> jump = true;
+                default -> {
+                }
+            }
         }
-        if (attacking) {
-            mc.options.keyAttack.setDown(false);
+        upHeld = set(mc.options.keyUp, upHeld, up);
+        downHeld = set(mc.options.keyDown, downHeld, down);
+        leftHeld = set(mc.options.keyLeft, leftHeld, left);
+        rightHeld = set(mc.options.keyRight, rightHeld, right);
+        jumpHeld = set(mc.options.keyJump, jumpHeld, jump);
+        attackHeld = set(mc.options.keyAttack, attackHeld, attack);
+    }
+
+    private static boolean set(KeyMapping key, boolean was, boolean now) {
+        if (was != now) {
+            key.setDown(now);
         }
-        activeButton = null;
-        pointerDown = false;
-        worldTouch = false;
-        dragging = false;
-        attacking = false;
+        return now;
     }
 
     /** No Bedrock o botão do meio do direcional liga/desliga o agachar. */
@@ -249,55 +333,77 @@ public final class TouchControls {
         player.turn(dx * factor, dy * factor * invert);
     }
 
-    private static boolean isMovingForward(Minecraft mc) {
-        return activeButton == TouchButton.UP
-                || activeButton == TouchButton.UP_LEFT
-                || activeButton == TouchButton.UP_RIGHT;
+    private static boolean isMovingForward() {
+        for (Pointer p : POINTERS.values()) {
+            if (p.button == TouchButton.UP || p.button == TouchButton.UP_LEFT || p.button == TouchButton.UP_RIGHT) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isPressed(TouchButton button) {
+        for (Pointer p : POINTERS.values()) {
+            if (p.button == button) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // ------------------------------------------------------------------ desenho
+
+    private static final ResourceLocation ICONS = BedrockUI.id("textures/gui/touch_icons.png");
+    private static final int ICON_CELL = 32;
 
     public static void render(GuiGraphics graphics, DeltaTracker deltaTracker) {
         Minecraft mc = Minecraft.getInstance();
         if (!isActive() || mc.options.hideGui) {
             return;
         }
-        LAYOUT.update(mc, isMovingForward(mc));
+        LAYOUT.update(mc, isMovingForward());
 
         float opacity = (float) BedrockUIConfig.get(BedrockUIConfig.BUTTON_OPACITY);
-        Font font = mc.font;
         for (TouchButton button : TouchButton.values()) {
             TouchLayout.Rect r = LAYOUT.rect(button);
             if (r == null) {
                 continue;
             }
-            boolean pressed = button == activeButton
+            boolean pressed = isPressed(button)
                     || (button == TouchButton.SNEAK && mc.options.keyShift.isDown())
                     || (button == TouchButton.BUILD && BuildMenuCompat.isHeld());
-            drawButton(graphics, font, r, button.label, pressed, opacity);
+            drawButton(graphics, r, button, pressed, opacity);
         }
     }
 
-    private static void drawButton(GuiGraphics g, Font font, TouchLayout.Rect r, String label,
+    private static void drawButton(GuiGraphics g, TouchLayout.Rect r, TouchButton button,
                                    boolean pressed, float opacity) {
         int alpha = Mth.clamp((int) (opacity * 255), 0, 255);
-        int bg = (alpha << 24) | (pressed ? 0x8A8A8A : 0x2B2B2B);
-        int border = (alpha << 24) | (pressed ? 0xFFFFFF : 0x6E6E6E);
         int x0 = Math.round(r.x());
         int y0 = Math.round(r.y());
         int x1 = Math.round(r.x() + r.w());
         int y1 = Math.round(r.y() + r.h());
 
-        g.fill(x0, y0, x1, y1, bg);
-        g.renderOutline(x0, y0, x1 - x0, y1 - y0, border);
+        // Fundo cinza translúcido com cantos "arredondados" (sem o pixel do canto).
+        int bg = (Math.min(255, (int) (alpha * 0.8f)) << 24) | (pressed ? 0x9A9A9A : 0x3A3A3A);
+        int edge = (alpha << 24) | (pressed ? 0xFFFFFF : 0x8C8C8C);
+        g.fill(x0 + 1, y0 + 1, x1 - 1, y1 - 1, bg);
+        g.fill(x0 + 1, y0, x1 - 1, y0 + 1, edge);
+        g.fill(x0 + 1, y1 - 1, x1 - 1, y1, edge);
+        g.fill(x0, y0 + 1, x0 + 1, y1 - 1, edge);
+        g.fill(x1 - 1, y0 + 1, x1, y1 - 1, edge);
 
-        int textColor = (Math.max(alpha, 0xB0) << 24) | 0xFFFFFF;
-        float textScale = Math.max(1.0f, Math.min(r.w(), r.h()) / 20.0f);
-        g.pose().pushPose();
-        g.pose().translate(r.x() + r.w() / 2.0f, r.y() + r.h() / 2.0f, 0);
-        g.pose().scale(textScale, textScale, 1);
-        g.drawString(font, label, -font.width(label) / 2, -font.lineHeight / 2 + 1, textColor, true);
-        g.pose().popPose();
+        // Ícone.
+        int size = Math.round(Math.min(r.w(), r.h()) * 0.8f);
+        int ix = Math.round(r.x() + (r.w() - size) / 2f);
+        int iy = Math.round(r.y() + (r.h() - size) / 2f);
+        int idx = button.ordinal();
+        RenderSystem.enableBlend();
+        g.setColor(1f, 1f, 1f, Math.max(opacity, 0.7f));
+        g.blit(ICONS, ix, iy, size, size, (idx % 8) * ICON_CELL, (idx / 8) * ICON_CELL,
+                ICON_CELL, ICON_CELL, ICON_CELL * 8, ICON_CELL * 2);
+        g.setColor(1f, 1f, 1f, 1f);
+        RenderSystem.disableBlend();
     }
 
     // ------------------------------------------------------------------ util
