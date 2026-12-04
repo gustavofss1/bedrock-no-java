@@ -17,6 +17,19 @@ Mod para **Minecraft Java 1.21.1 (NeoForge)** que deixa o Java com a interface e
 | Botão `•••` | Abre o inventário |
 | Topo direito | Chat (≡) e pausa (II) |
 
+### Compatibilidade: Effortless Building / Effortless Structure
+
+Esses mods abrem o menu de construção (parede, piso, cubo, linha…) enquanto você **segura ALT**.
+No celular não tem ALT, então aparece um botão **⚒** acima do pular:
+
+1. Toque em **⚒**: o mod "segura" a tecla e o menu de construção abre.
+2. Toque na opção que quiser (parede, quadrado etc.).
+3. Ao soltar o dedo, a tecla é solta e o menu fecha. Tocar em ⚒ de novo também solta.
+
+O botão aparece sozinho quando algum mod "Effortless" está instalado (ele usa a tecla que você
+configurou para o menu nesse mod). Em Config dá para escolher `ALWAYS` (sempre mostrar, segurando
+o ALT esquerdo) ou `NEVER`.
+
 Configurações em **Mods → Bedrock UI → Config**: ligar/desligar, tamanho, opacidade, sensibilidade e tempo para quebrar.
 
 ## Próximas etapas

@@ -1,5 +1,6 @@
 package com.bedrocknojava.bedrockui.mixin;
 
+import com.bedrocknojava.bedrockui.touch.BuildMenuCompat;
 import com.bedrocknojava.bedrockui.touch.TouchControls;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
@@ -29,7 +30,14 @@ public abstract class MouseHandlerMixin {
 
     @Inject(method = "onPress", at = @At("HEAD"), cancellable = true)
     private void bedrockui$onPress(long window, int button, int action, int mods, CallbackInfo ci) {
-        if (window != minecraft.getWindow().getWindow() || !TouchControls.isActive()) {
+        if (window != minecraft.getWindow().getWindow()) {
+            return;
+        }
+        if (!TouchControls.isActive()) {
+            // Menu de construção aberto pelo botão ⚒: ao soltar o dedo na opção, solta o "ALT".
+            if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && action == GLFW.GLFW_RELEASE) {
+                BuildMenuCompat.onScreenPointerUp(minecraft);
+            }
             return;
         }
         if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {

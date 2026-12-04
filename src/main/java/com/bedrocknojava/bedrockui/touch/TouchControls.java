@@ -1,7 +1,6 @@
 package com.bedrocknojava.bedrockui.touch;
 
 import com.bedrocknojava.bedrockui.BedrockUIConfig;
-import com.bedrocknojava.bedrockui.mixin.KeyMappingAccessor;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -21,6 +20,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
  *   <li>Arrastar na tela = olhar em volta; toque rápido = usar/colocar; segurar parado = quebrar/atacar.</li>
  *   <li>Toque na hotbar troca o slot; o botão "•••" abre o inventário.</li>
  *   <li>Chat e pausa no canto superior direito.</li>
+ *   <li>Botão ⚒ (com Effortless Building/Structure): abre o menu de construção, como segurar ALT.</li>
  * </ul>
  */
 public final class TouchControls {
@@ -144,6 +144,7 @@ public final class TouchControls {
             mc.mouseHandler.releaseMouse();
         }
         wasEnabled = enabled;
+        BuildMenuCompat.tick(mc);
 
         if (!isActive()) {
             if (pointerDown) {
@@ -182,6 +183,7 @@ public final class TouchControls {
             case INVENTORY -> click(mc.options.keyInventory);
             case CHAT -> click(mc.options.keyChat);
             case PAUSE -> mc.pauseGame(false);
+            case BUILD -> BuildMenuCompat.toggle(mc);
         }
     }
 
@@ -232,8 +234,7 @@ public final class TouchControls {
     }
 
     private static void click(KeyMapping key) {
-        KeyMappingAccessor accessor = (KeyMappingAccessor) key;
-        accessor.bedrockui$setClickCount(accessor.bedrockui$getClickCount() + 1);
+        KeyMappingClicks.click(key);
     }
 
     /** Mesma curva de sensibilidade do mouse vanilla, aplicada ao arrasto do dedo. */
@@ -271,7 +272,8 @@ public final class TouchControls {
                 continue;
             }
             boolean pressed = button == activeButton
-                    || (button == TouchButton.SNEAK && mc.options.keyShift.isDown());
+                    || (button == TouchButton.SNEAK && mc.options.keyShift.isDown())
+                    || (button == TouchButton.BUILD && BuildMenuCompat.isHeld());
             drawButton(graphics, font, r, button.label, pressed, opacity);
         }
     }

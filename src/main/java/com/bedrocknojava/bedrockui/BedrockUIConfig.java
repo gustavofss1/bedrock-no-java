@@ -11,6 +11,10 @@ public final class BedrockUIConfig {
     public static final ModConfigSpec.DoubleValue BUTTON_OPACITY;
     public static final ModConfigSpec.DoubleValue LOOK_SENSITIVITY;
     public static final ModConfigSpec.IntValue HOLD_TO_BREAK_MS;
+    public static final ModConfigSpec.EnumValue<BuildButton> BUILD_BUTTON;
+
+    /** Quando mostrar o botão do menu de construção (Effortless Building/Structure). */
+    public enum BuildButton { AUTO, ALWAYS, NEVER }
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -30,6 +34,11 @@ public final class BedrockUIConfig {
         HOLD_TO_BREAK_MS = b.comment("Quanto tempo segurar o dedo parado para começar a quebrar.")
                 .translation("bedrockui.configuration.holdToBreakMs")
                 .defineInRange("holdToBreakMs", 300, 100, 1500);
+        BUILD_BUTTON = b.comment("Botão ⚒ que abre o menu de construção (igual segurar ALT).",
+                        "AUTO = só aparece se Effortless Building/Structure estiver instalado.",
+                        "ALWAYS = sempre (segura a tecla do mod ou o ALT esquerdo). NEVER = nunca.")
+                .translation("bedrockui.configuration.buildButton")
+                .defineEnum("buildButton", BuildButton.AUTO);
         b.pop();
         SPEC = b.build();
     }
@@ -38,6 +47,10 @@ public final class BedrockUIConfig {
 
     public static boolean touchEnabled() {
         return SPEC.isLoaded() ? ENABLED.get() : true;
+    }
+
+    public static BuildButton buildButton() {
+        return SPEC.isLoaded() ? BUILD_BUTTON.get() : BUILD_BUTTON.getDefault();
     }
 
     public static double get(ModConfigSpec.DoubleValue value) {

@@ -12,7 +12,9 @@ public enum TouchButton {
     JUMP("⬆"),
     INVENTORY("•••"),
     CHAT("≡"),
-    PAUSE("II");
+    PAUSE("II"),
+    /** Menu de construção (Effortless Building/Structure), o mesmo que segurar ALT. */
+    BUILD("⚒");
 
     final String label;
 

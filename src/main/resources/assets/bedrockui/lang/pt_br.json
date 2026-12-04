@@ -5,5 +5,6 @@
   "bedrockui.configuration.buttonScale": "Tamanho dos botões",
   "bedrockui.configuration.buttonOpacity": "Opacidade dos botões",
   "bedrockui.configuration.lookSensitivity": "Sensibilidade da câmera",
-  "bedrockui.configuration.holdToBreakMs": "Tempo segurando para quebrar (ms)"
+  "bedrockui.configuration.holdToBreakMs": "Tempo segurando para quebrar (ms)",
+  "bedrockui.configuration.buildButton": "Botão do menu de construção (Effortless)"
 }

@@ -43,7 +43,14 @@ final class TouchLayout {
 
         // Pular (canto inferior direito), um pouco maior.
         float jump = s * 1.4f;
-        rects.put(TouchButton.JUMP, new Rect(screenW - MARGIN - jump, screenH - MARGIN - jump - s * 0.6f, jump, jump));
+        float jumpX = screenW - MARGIN - jump;
+        float jumpY = screenH - MARGIN - jump - s * 0.6f;
+        rects.put(TouchButton.JUMP, new Rect(jumpX, jumpY, jump, jump));
+
+        // Menu de construção (só com Effortless Building/Structure): acima do pular.
+        if (BuildMenuCompat.available()) {
+            rects.put(TouchButton.BUILD, new Rect(jumpX + (jump - s) / 2, jumpY - s - 6, s, s));
+        }
 
         // "•••" logo à direita da hotbar, como no Bedrock.
         float hotbarRight = screenW / 2f + HOTBAR_WIDTH / 2f;
