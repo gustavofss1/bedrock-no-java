@@ -40,8 +40,11 @@ para fazer aparecem primeiro; as que faltam material ficam vermelhas.
 - **Tocar na receita** fabrica uma vez e manda o item para o inventário.
 - **Toque duplo na receita** fabrica tudo o que der.
 - Arraste o dedo no painel para rolar.
+- **Buscar receitas:** toque na caixa em cima do painel e digite (pelo teclado do launcher).
+  A busca procura em todas as abas; tocar numa aba limpa a busca.
 
-Lapidador, tear e villager: arraste o dedo na lista para rolar.
+Lapidador, tear e villager: arraste o dedo na lista para rolar. Só um toque sem arrastar escolhe
+a receita, o padrão ou a troca, então rolar não escolhe nada sem querer.
 
 - **Villager:** barra de título com o nome e o nível; escolha a troca e use o botão verde **Trocar**
   (toque = troca uma vez, toque duplo = troca tudo o que der).

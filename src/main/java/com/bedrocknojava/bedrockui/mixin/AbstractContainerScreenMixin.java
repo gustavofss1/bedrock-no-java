@@ -2,6 +2,7 @@ package com.bedrocknojava.bedrockui.mixin;
 
 import com.bedrocknojava.bedrockui.screen.BedrockCraftingPanel;
 import com.bedrocknojava.bedrockui.screen.BedrockStyle;
+import com.bedrocknojava.bedrockui.screen.DeferredTap;
 import com.bedrocknojava.bedrockui.touch.TouchControls;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
@@ -40,7 +41,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * </ul>
  */
 @Mixin(AbstractContainerScreen.class)
-public abstract class AbstractContainerScreenMixin extends Screen {
+public abstract class AbstractContainerScreenMixin extends Screen implements DeferredTap {
     @Unique private static final long DOUBLE_TAP_MS = 300;
     @Unique private static final long HOLD_TO_SPLIT_MS = 450;
     @Unique private static final int CLOSE_SIZE = 12;
@@ -66,6 +67,12 @@ public abstract class AbstractContainerScreenMixin extends Screen {
     @Unique private long bedrockui$pressTime;
     /** Arrasto acumulado fora dos slots, convertido em "roda do mouse" (villager, lapidador, tear…). */
     @Unique private double bedrockui$dragScroll;
+    /** Toque fora dos slots guardado até o dedo sair (lapidador, tear, villager). */
+    @Unique private boolean bedrockui$deferred;
+    @Unique private boolean bedrockui$deferMoved;
+    @Unique private boolean bedrockui$replaying;
+    @Unique private double bedrockui$deferX;
+    @Unique private double bedrockui$deferY;
 
     protected AbstractContainerScreenMixin(Component title) {
         super(title);
@@ -131,6 +138,15 @@ public abstract class AbstractContainerScreenMixin extends Screen {
         cir.setReturnValue(true);
     }
 
+    /** Com a busca de receitas ativa, o teclado escreve nela (e "E" não fecha o inventário). */
+    @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
+    private void bedrockui$searchKeys(int key, int scan, int mods, CallbackInfoReturnable<Boolean> cir) {
+        BedrockCraftingPanel panel = BedrockCraftingPanel.get(this);
+        if (panel != null && panel.keyPressed(key, scan, mods)) {
+            cir.setReturnValue(true);
+        }
+    }
+
     @Inject(method = "mouseDragged", at = @At("HEAD"), cancellable = true)
     private void bedrockui$onDrag(double x, double y, int button, double dx, double dy, CallbackInfoReturnable<Boolean> cir) {
         BedrockCraftingPanel panel = BedrockCraftingPanel.get(this);
@@ -158,6 +174,21 @@ public abstract class AbstractContainerScreenMixin extends Screen {
     @Inject(method = "mouseReleased", at = @At("HEAD"), cancellable = true)
     private void bedrockui$onRelease(double x, double y, int button, CallbackInfoReturnable<Boolean> cir) {
         bedrockui$dragScroll = 0;
+        if (bedrockui$deferred && button == 0) {
+            bedrockui$deferred = false;
+            if (bedrockui$deferMoved) {
+                // Foi só rolagem: não escolhe nada.
+                cir.setReturnValue(true);
+                return;
+            }
+            // Foi um toque: agora sim o Java trata o clique, no ponto onde o dedo encostou.
+            bedrockui$replaying = true;
+            try {
+                this.mouseClicked(bedrockui$deferX, bedrockui$deferY, 0);
+            } finally {
+                bedrockui$replaying = false;
+            }
+        }
         BedrockCraftingPanel panel = BedrockCraftingPanel.get(this);
         if (button == 0 && panel != null && panel.release(x, y)) {
             cir.setReturnValue(true);
@@ -178,6 +209,38 @@ public abstract class AbstractContainerScreenMixin extends Screen {
         }
         bedrockui$pickedThisPress = false;
         cir.setReturnValue(true);
+    }
+
+    @Override
+    public boolean bedrockui$deferTap(double x, double y, int button) {
+        if (bedrockui$replaying || button != 0 || !TouchControls.isEnabled() || findSlot(x, y) != null) {
+            return false;
+        }
+        bedrockui$deferred = true;
+        bedrockui$deferMoved = false;
+        bedrockui$deferX = x;
+        bedrockui$deferY = y;
+        bedrockui$dragScroll = 0;
+        return true;
+    }
+
+    @Override
+    public boolean bedrockui$deferredDrag(double x, double y, int button, double dy) {
+        if (!bedrockui$deferred || button != 0) {
+            return false;
+        }
+        if (!bedrockui$deferMoved && Math.hypot(x - bedrockui$deferX, y - bedrockui$deferY) > 4) {
+            bedrockui$deferMoved = true;
+        }
+        if (bedrockui$deferMoved) {
+            bedrockui$dragScroll += dy;
+            while (Math.abs(bedrockui$dragScroll) >= SCROLL_STEP) {
+                double step = Math.signum(bedrockui$dragScroll);
+                bedrockui$dragScroll -= step * SCROLL_STEP;
+                this.mouseScrolled(x, y, 0, step);
+            }
+        }
+        return true;
     }
 
     @Unique

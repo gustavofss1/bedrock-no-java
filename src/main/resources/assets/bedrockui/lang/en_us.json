@@ -14,5 +14,7 @@
   "bedrockui.tab.items": "Items",
   "bedrockui.tab.redstone": "Redstone",
   "bedrockui.button.trade": "Trade",
-  "bedrockui.hint.tapAgain": "Tap again to enchant"
+  "bedrockui.hint.tapAgain": "Tap again to enchant",
+  "bedrockui.search": "Search recipes",
+  "bedrockui.search.none": "No recipes found"
 }

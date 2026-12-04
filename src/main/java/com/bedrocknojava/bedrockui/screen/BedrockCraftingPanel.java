@@ -4,11 +4,13 @@ import com.bedrocknojava.bedrockui.mixin.AbstractContainerScreenAccessor;
 import com.bedrocknojava.bedrockui.touch.TouchControls;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.RecipeBookCategories;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.ImageButton;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
@@ -36,7 +38,7 @@ import org.jetbrains.annotations.Nullable;
  * Inventário e bancada no layout do Bedrock (modo toque):
  * barra de título com X em cima, e o painel de receitas sempre aberto à esquerda, com abas.
  * Tocar numa receita fabrica uma vez e manda o item pro inventário; toque duplo fabrica tudo.
- * Arraste o dedo no painel para rolar.
+ * Arraste o dedo no painel para rolar. A caixa de busca em cima procura em todas as abas.
  */
 public final class BedrockCraftingPanel {
     public static final int HEADER_H = 18;
@@ -47,6 +49,8 @@ public final class BedrockCraftingPanel {
     private static final int PAD = 6;
     private static final int PANEL_W = TAB_W + PAD + COLS * CELL + PAD + 4;
     private static final int GAP = 4;
+    private static final int SEARCH_H = 12;
+    private static final int SEARCH_GAP = 3;
     private static final long DOUBLE_TAP_MS = 300;
     private static final long REFRESH_MS = 250;
 
@@ -68,6 +72,7 @@ public final class BedrockCraftingPanel {
     private final int px, py, ph;
     private final int headerX, headerY, headerW;
     private final Component title;
+    private final EditBox search;
 
     private int tab;
     private int scroll;
@@ -93,6 +98,14 @@ public final class BedrockCraftingPanel {
         this.title = screen instanceof InventoryScreen
                 ? Component.translatable("bedrockui.screen.inventory")
                 : screen.getTitle();
+        Font font = Minecraft.getInstance().font;
+        this.search = new EditBox(font, gridX(), py + PAD, COLS * CELL, SEARCH_H, Component.translatable("bedrockui.search"));
+        this.search.setMaxLength(50);
+        this.search.setHint(Component.translatable("bedrockui.search").withStyle(net.minecraft.ChatFormatting.GRAY));
+        this.search.setResponder(text -> {
+            scroll = 0;
+            refresh();
+        });
     }
 
     // ------------------------------------------------------------------ criação
@@ -100,7 +113,9 @@ public final class BedrockCraftingPanel {
     /** Monta o layout Bedrock quando o inventário ou a bancada abre (modo toque). */
     public static void onScreenInit(ScreenEvent.Init.Post event) {
         Screen s = event.getScreen();
+        String query = "";
         if (current != null && current.screen == s) {
+            query = current.search.getValue(); // a tela mudou de tamanho: mantém a busca
             current = null;
         }
         if (!TouchControls.isEnabled()
@@ -129,8 +144,10 @@ public final class BedrockCraftingPanel {
 
         int startX = (s.width - totalW) / 2;
         ((AbstractContainerScreenAccessor) acs).bedrockui$setLeftPos(startX + PANEL_W + GAP);
-        current = new BedrockCraftingPanel(acs, menu, startX, top, totalW);
-        current.refresh();
+        BedrockCraftingPanel panel = new BedrockCraftingPanel(acs, menu, startX, top, totalW);
+        panel.search.setValue(query);
+        current = panel;
+        panel.refresh();
     }
 
     @Nullable
@@ -163,12 +180,19 @@ public final class BedrockCraftingPanel {
         menu.fillCraftSlotsStackedContents(contents);
         RecipeBook book = mc.player.getRecipeBook();
 
+        // Com busca, procura em todas as abas (como no Bedrock).
+        String query = search.getValue().trim().toLowerCase(Locale.ROOT);
+        RecipeBookCategories category = query.isEmpty() ? TABS.get(tab).category() : RecipeBookCategories.CRAFTING_SEARCH;
+
         List<Entry> craftable = new ArrayList<>();
         List<Entry> missing = new ArrayList<>();
-        for (RecipeCollection coll : mc.player.getRecipeBook().getCollection(TABS.get(tab).category())) {
+        for (RecipeCollection coll : mc.player.getRecipeBook().getCollection(category)) {
             coll.updateKnownRecipes(book);
             coll.canCraft(contents, menu.getGridWidth(), menu.getGridHeight(), book);
             if (!coll.hasKnownRecipes() || !coll.hasFitting()) {
+                continue;
+            }
+            if (!query.isEmpty() && !matches(coll, query)) {
                 continue;
             }
             List<RecipeHolder<?>> ok = coll.getRecipes(true);
@@ -188,16 +212,53 @@ public final class BedrockCraftingPanel {
         scroll = Mth.clamp(scroll, 0, maxScroll());
     }
 
+    /** Algum resultado da coleção tem a busca no nome (ex.: "tábua" acha todas as tábuas). */
+    private static boolean matches(RecipeCollection coll, String query) {
+        for (RecipeHolder<?> r : coll.getRecipes()) {
+            String name = r.value().getResultItem(coll.registryAccess()).getHoverName().getString();
+            if (name.toLowerCase(Locale.ROOT).contains(query)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public boolean isSearchFocused() {
+        return search.isFocused();
+    }
+
+    /** Teclas vão para a busca enquanto ela está ativa (e não fecham o inventário). */
+    public boolean keyPressed(int key, int scan, int mods) {
+        if (!search.isFocused()) {
+            return false;
+        }
+        if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE || key == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER) {
+            setSearchFocus(false);
+        } else {
+            search.keyPressed(key, scan, mods);
+        }
+        return true;
+    }
+
+    private void setSearchFocus(boolean focus) {
+        search.setFocused(focus);
+        if (focus) {
+            screen.setFocused(search); // as letras digitadas (charTyped) chegam pela tela
+        } else if (screen.getFocused() == search) {
+            screen.setFocused(null);
+        }
+    }
+
     private int gridX() {
         return px + TAB_W + PAD;
     }
 
     private int gridY() {
-        return py + PAD;
+        return py + PAD + SEARCH_H + SEARCH_GAP;
     }
 
     private int visibleRows() {
-        return (ph - 2 * PAD) / CELL;
+        return (ph - 2 * PAD - SEARCH_H - SEARCH_GAP) / CELL;
     }
 
     private int maxScroll() {
@@ -248,6 +309,18 @@ public final class BedrockCraftingPanel {
     // ------------------------------------------------------------------ entrada
 
     public boolean press(double x, double y) {
+        boolean onSearch = search.isMouseOver(x, y);
+        if (onSearch != search.isFocused()) {
+            setSearchFocus(onSearch);
+        }
+        if (onSearch) {
+            search.mouseClicked(x, y, 0); // posiciona o cursor
+            pressed = true;
+            dragged = false;
+            pressY = y;
+            pressScroll = scroll;
+            return true;
+        }
         if (!inside(x, y)) {
             return false;
         }
@@ -281,9 +354,10 @@ public final class BedrockCraftingPanel {
         }
         int t = tabAt(x, y);
         if (t >= 0) {
-            if (t != tab) {
+            if (t != tab || !search.getValue().isEmpty()) {
                 tab = t;
                 scroll = 0;
+                search.setValue(""); // tocar numa aba sai da busca (o responder já atualiza)
                 refresh();
             }
             return true;
@@ -352,6 +426,12 @@ public final class BedrockCraftingPanel {
                 g.renderItem(e.icon(), cx + 2, cy + 2);
                 g.renderItemDecorations(font, e.icon(), cx + 2, cy + 2);
             }
+        }
+
+        search.render(g, mouseX, mouseY, 0);
+        if (entries.isEmpty() && !search.getValue().isBlank()) {
+            Component none = Component.translatable("bedrockui.search.none");
+            g.drawString(font, none, gx + (COLS * CELL - font.width(none)) / 2, gy + 4, 0xFF3F3F3F, false);
         }
 
         // Barrinha de rolagem.

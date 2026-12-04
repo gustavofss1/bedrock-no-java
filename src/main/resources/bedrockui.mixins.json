@@ -10,6 +10,7 @@
     "EnchantmentScreenMixin",
     "InputConstantsMixin",
     "KeyMappingAccessor",
+    "ListTapScreenMixin",
     "MerchantScreenMixin",
     "MinecraftMixin",
     "MouseHandlerMixin"

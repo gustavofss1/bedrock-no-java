@@ -14,5 +14,7 @@
   "bedrockui.tab.items": "Itens",
   "bedrockui.tab.redstone": "Redstone",
   "bedrockui.button.trade": "Trocar",
-  "bedrockui.hint.tapAgain": "Toque de novo para encantar"
+  "bedrockui.hint.tapAgain": "Toque de novo para encantar",
+  "bedrockui.search": "Buscar receitas",
+  "bedrockui.search.none": "Nenhuma receita"
 }
