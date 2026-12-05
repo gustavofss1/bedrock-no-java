@@ -24,7 +24,7 @@ public final class BedrockUIConfig {
                 .define("enabled", true);
         BUTTON_SCALE = b.comment("Tamanho dos botões na tela.")
                 .translation("bedrockui.configuration.buttonScale")
-                .defineInRange("buttonScale", 1.0, 0.5, 2.5);
+                .defineInRange("buttonScale", 2.0, 0.5, 2.5);
         BUTTON_OPACITY = b.comment("Opacidade dos botões (0 = invisível, 1 = opaco).")
                 .translation("bedrockui.configuration.buttonOpacity")
                 .defineInRange("buttonOpacity", 0.6, 0.1, 1.0);
