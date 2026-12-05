@@ -39,6 +39,7 @@ para fazer aparecem primeiro; as que faltam material ficam vermelhas.
 
 - **Tocar na receita** fabrica uma vez e manda o item para o inventário.
 - **Toque duplo na receita** fabrica tudo o que der.
+- **Receita vermelha (falta material):** o toque mostra na grade, em transparente, como ela é feita.
 - Arraste o dedo no painel para rolar.
 - **Buscar receitas:** toque na caixa em cima do painel e digite (pelo teclado do launcher).
   A busca procura em todas as abas; tocar numa aba limpa a busca.

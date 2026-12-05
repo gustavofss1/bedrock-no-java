@@ -38,6 +38,7 @@ import org.jetbrains.annotations.Nullable;
  * Inventário e bancada no layout do Bedrock (modo toque):
  * barra de título com X em cima, e o painel de receitas sempre aberto à esquerda, com abas.
  * Tocar numa receita fabrica uma vez e manda o item pro inventário; toque duplo fabrica tudo.
+ * Numa receita sem material, o toque mostra na grade como ela é feita.
  * Arraste o dedo no painel para rolar. A caixa de busca em cima procura em todas as abas.
  */
 public final class BedrockCraftingPanel {
@@ -295,7 +296,13 @@ public final class BedrockCraftingPanel {
 
     private void craft(Entry entry, boolean all) {
         Minecraft mc = Minecraft.getInstance();
-        if (!entry.craftable() || mc.gameMode == null) {
+        if (mc.gameMode == null) {
+            return;
+        }
+        if (!entry.craftable()) {
+            // Falta material: o servidor responde mostrando a receita "fantasma" na grade
+            // (os itens em transparente), para ver como se faz, como no Bedrock.
+            mc.gameMode.handlePlaceRecipe(menu.containerId, entry.recipe(), false);
             return;
         }
         // Coloca os ingredientes na grade (o servidor faz isso) e pega o resultado com "shift+clique".
