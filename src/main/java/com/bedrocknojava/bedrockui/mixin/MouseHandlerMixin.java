@@ -57,4 +57,16 @@ public abstract class MouseHandlerMixin {
             TouchControls.onPointerMove(x, y);
         }
     }
+
+    /**
+     * No mundo, ignora a "roda do mouse": com dois dedos se mexendo (andar + olhar), o launcher
+     * entende um gesto de rolagem e a roda trocaria o item da hotbar sozinha. Nas telas
+     * (inventário, menus) a rolagem continua funcionando.
+     */
+    @Inject(method = "onScroll", at = @At("HEAD"), cancellable = true)
+    private void bedrockui$ignoreScroll(long window, double xOffset, double yOffset, CallbackInfo ci) {
+        if (TouchControls.isActive()) {
+            ci.cancel();
+        }
+    }
 }
