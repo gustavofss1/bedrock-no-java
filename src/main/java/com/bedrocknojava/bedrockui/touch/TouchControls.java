@@ -51,6 +51,8 @@ public final class TouchControls {
         boolean world;
         boolean dragging;
         boolean attacking;
+        /** Segurando para usar o item (comer, beber, puxar o arco, escudo…). */
+        boolean using;
         /** Botão de segurar que já fez sua ação (ex.: largar o monte todo). */
         boolean holdDone;
         long downTimeMs;
@@ -60,7 +62,7 @@ public final class TouchControls {
     private static final Map<Integer, Pointer> POINTERS = new LinkedHashMap<>();
 
     // Teclas que nós mesmos apertamos (para não brigar com o teclado de verdade).
-    private static boolean upHeld, downHeld, leftHeld, rightHeld, jumpHeld, attackHeld, flyDownHeld;
+    private static boolean upHeld, downHeld, leftHeld, rightHeld, jumpHeld, attackHeld, flyDownHeld, useHeld;
     /**
      * Ticks em que o pulo continua apertado mesmo depois de soltar o dedo: um toque rápido
      * (menor que um tick) precisa ser "visto" pelo jogo, senão o toque duplo para voar não funciona.
@@ -202,7 +204,7 @@ public final class TouchControls {
             if (!p.dragging && Math.hypot(rawX - p.startX, rawY - p.startY) > DRAG_THRESHOLD_PX) {
                 p.dragging = true;
             }
-            if (p.dragging || p.attacking) {
+            if (p.dragging || p.attacking || p.using) {
                 turnCamera(mc, dx, dy);
             }
         }
@@ -214,7 +216,7 @@ public final class TouchControls {
         if (p == null) {
             return;
         }
-        if (p.world && !p.dragging && !p.attacking
+        if (p.world && !p.dragging && !p.attacking && !p.using
                 && System.currentTimeMillis() - p.downTimeMs <= TAP_MAX_MS) {
             click(mc.options.keyUse);
         }
@@ -250,7 +252,7 @@ public final class TouchControls {
         }
 
         if (!isActive()) {
-            if (!POINTERS.isEmpty() || upHeld || downHeld || leftHeld || rightHeld || jumpHeld || attackHeld || flyDownHeld) {
+            if (!POINTERS.isEmpty() || upHeld || downHeld || leftHeld || rightHeld || jumpHeld || attackHeld || flyDownHeld || useHeld) {
                 releaseAll(mc);
             }
             return;
@@ -266,9 +268,14 @@ public final class TouchControls {
                     mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
                 }
             }
-            if (p.world && !p.dragging && !p.attacking && now - p.downTimeMs >= holdMs) {
-                p.attacking = true;
-                click(mc.options.keyAttack);
+            if (p.world && !p.dragging && !p.attacking && !p.using && now - p.downTimeMs >= holdMs) {
+                if (holdsUsableItem(mc.player)) {
+                    // Comida, poção, arco, escudo…: segurar usa o item (como no Bedrock).
+                    p.using = true;
+                } else {
+                    p.attacking = true;
+                    click(mc.options.keyAttack);
+                }
                 applyHeldKeys(mc);
             }
         }
@@ -294,9 +301,13 @@ public final class TouchControls {
     /** Recalcula as teclas seguradas a partir de todos os dedos na tela. */
     private static void applyHeldKeys(Minecraft mc) {
         boolean up = false, down = false, left = false, right = false, jump = false, attack = false, flyDown = false;
+        boolean use = false;
         for (Pointer p : POINTERS.values()) {
             if (p.attacking) {
                 attack = true;
+            }
+            if (p.using) {
+                use = true;
             }
             if (p.button == null) {
                 continue;
@@ -328,6 +339,28 @@ public final class TouchControls {
         jumpHeld = set(mc.options.keyJump, jumpHeld, jump);
         attackHeld = set(mc.options.keyAttack, attackHeld, attack);
         flyDownHeld = set(mc.options.keyShift, flyDownHeld, flyDown);
+        useHeld = set(mc.options.keyUse, useHeld, use);
+    }
+
+    /**
+     * O item na mão é "de segurar para usar": comida (se der para comer agora), poção, arco,
+     * besta, escudo, tridente, luneta, chifre, pincel… Na mão secundária só conta com a principal vazia.
+     */
+    private static boolean holdsUsableItem(LocalPlayer player) {
+        net.minecraft.world.item.ItemStack main = player.getMainHandItem();
+        if (!main.isEmpty()) {
+            return isUsable(player, main);
+        }
+        return isUsable(player, player.getOffhandItem());
+    }
+
+    private static boolean isUsable(LocalPlayer player, net.minecraft.world.item.ItemStack stack) {
+        if (stack.isEmpty() || stack.getUseAnimation() == net.minecraft.world.item.UseAnim.NONE) {
+            return false;
+        }
+        net.minecraft.world.food.FoodProperties food = stack.get(net.minecraft.core.component.DataComponents.FOOD);
+        // Com a fome cheia não dá para comer: aí segurar volta a quebrar/atacar.
+        return food == null || player.canEat(food.canAlwaysEat());
     }
 
     private static boolean set(KeyMapping key, boolean was, boolean now) {

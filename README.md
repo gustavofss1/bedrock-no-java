@@ -14,7 +14,7 @@ Mod para **Minecraft Java 1.21.1 (NeoForge)** que deixa o Java com a interface e
 | Botão de pular | Canto inferior direito. Toque duplo no criativo para voar |
 | Arrastar na tela | Olhar em volta |
 | Toque rápido | Usar item / colocar bloco |
-| Segurar parado | Quebrar bloco / atacar |
+| Segurar parado | Quebrar bloco / atacar; com comida, poção, arco, escudo… na mão: comer / usar |
 | Tocar na hotbar | Troca o slot |
 | Botão `•••` | Abre o inventário |
 | Topo direito | Câmera (olho: 1ª/3ª pessoa), chat e pausa |
