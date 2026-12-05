@@ -63,6 +63,12 @@ Nos launchers compatíveis com o mod **TouchController** (Zalith Launcher 2, Fol
 Amethyst…) o Bedrock UI recebe todos os dedos de verdade: dá para segurar o direcional com um dedo e
 olhar, pular ou quebrar com outro. Nos outros launchers funciona com um dedo por vez.
 
+O launcher só liga o multitoque quando acha um mod com id `touchcontroller`, então o Bedrock UI
+se apresenta também com esse id (aparece como "Bedrock UI (multitoque)" na lista de mods).
+**Não instale o TouchController junto**, os dois brigariam pelos dedos.
+Se der, apague os botões do próprio launcher (crie um layout de controles vazio), para não ficarem
+dois conjuntos de botões na tela.
+
 ### Compatibilidade: Effortless Building / Effortless Structure
 
 Esses mods abrem o menu de construção (parede, piso, cubo, linha…) enquanto você **segura ALT**.

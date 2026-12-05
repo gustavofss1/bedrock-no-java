@@ -2,6 +2,18 @@ modLoader = "javafml"
 loaderVersion = "[4,)"
 license = "MIT"
 
+# Os launchers de celular (Zalith Launcher 2, Fold Craft…) só ligam o multitoque quando
+# encontram o mod "touchcontroller" (eles leem o PRIMEIRO [[mods]] do jar). Este mod fala o
+# mesmo protocolo, então se apresenta com esse id. Não instale junto com o TouchController.
+[[mods]]
+modId = "touchcontroller"
+version = "0.1.0"
+displayName = "Bedrock UI (multitoque)"
+description = '''
+Faz o launcher de celular mandar o multitoque para o Bedrock UI.
+'''
+displayTest = "IGNORE_ALL_VERSION"
+
 [[mods]]
 modId = "bedrockui"
 version = "0.1.0"
