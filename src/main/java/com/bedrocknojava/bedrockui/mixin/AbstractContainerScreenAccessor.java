@@ -12,6 +12,9 @@ public interface AbstractContainerScreenAccessor {
     @Accessor("leftPos")
     void bedrockui$setLeftPos(int leftPos);
 
+    @Accessor("topPos")
+    void bedrockui$setTopPos(int topPos);
+
     @Invoker("slotClicked")
     void bedrockui$slotClicked(Slot slot, int slotId, int button, ClickType type);
 }

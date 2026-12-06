@@ -46,9 +46,10 @@ public final class BedrockCraftingPanel {
     private static final int TAB_W = 24;
     private static final int TAB_H = 26;
     private static final int CELL = 20;
-    private static final int COLS = 5;
+    private static final int MAX_COLS = 5;
+    private static final int MIN_COLS = 2;
     private static final int PAD = 6;
-    private static final int PANEL_W = TAB_W + PAD + COLS * CELL + PAD + 4;
+
     private static final int GAP = 4;
     private static final int SEARCH_H = 12;
     private static final int SEARCH_GAP = 3;
@@ -65,6 +66,8 @@ public final class BedrockCraftingPanel {
             new Tab(RecipeBookCategories.CRAFTING_REDSTONE, new ItemStack(Items.REDSTONE), "bedrockui.tab.redstone"));
 
     private record Entry(RecipeHolder<?> recipe, ItemStack icon, boolean craftable) {}
+
+    private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
 
     @Nullable private static BedrockCraftingPanel current;
 
@@ -87,7 +90,20 @@ public final class BedrockCraftingPanel {
     @Nullable private RecipeHolder<?> lastTapRecipe;
     private long lastTapTime;
 
-    private BedrockCraftingPanel(AbstractContainerScreen<?> screen, RecipeBookMenu<?, ?> menu, int startX, int top, int totalW) {
+    /** Colunas de receitas (menos em telas estreitas) e largura do painel. */
+    private final int cols, panelW;
+    /** Sem altura para a barra de título: o X vai para o canto do inventário. */
+    private final boolean hasHeader;
+
+    private static int panelWidth(int cols) {
+        return TAB_W + PAD + cols * CELL + PAD + 4;
+    }
+
+    private BedrockCraftingPanel(AbstractContainerScreen<?> screen, RecipeBookMenu<?, ?> menu, int startX, int top, int totalW,
+            int cols, boolean hasHeader) {
+        this.cols = cols;
+        this.panelW = panelWidth(cols);
+        this.hasHeader = hasHeader;
         this.screen = screen;
         this.menu = menu;
         this.px = startX;
@@ -100,7 +116,7 @@ public final class BedrockCraftingPanel {
                 ? Component.translatable("bedrockui.screen.inventory")
                 : screen.getTitle();
         Font font = Minecraft.getInstance().font;
-        this.search = new EditBox(font, gridX(), py + PAD, COLS * CELL, SEARCH_H, Component.translatable("bedrockui.search"));
+        this.search = new EditBox(font, gridX(), py + PAD, cols * CELL, SEARCH_H, Component.translatable("bedrockui.search"));
         this.search.setMaxLength(50);
         this.search.setHint(Component.translatable("bedrockui.search").withStyle(net.minecraft.ChatFormatting.GRAY));
         this.search.setResponder(text -> {
@@ -119,18 +135,36 @@ public final class BedrockCraftingPanel {
             query = current.search.getValue(); // a tela mudou de tamanho: mantém a busca
             current = null;
         }
+        if (!(s instanceof AbstractContainerScreen<?> acs)) {
+            return;
+        }
+        boolean craftingLike = acs.getMenu() instanceof net.minecraft.world.inventory.CraftingMenu
+                || acs.getMenu() instanceof net.minecraft.world.inventory.InventoryMenu;
         if (!TouchControls.isEnabled()
-                || !(s instanceof AbstractContainerScreen<?> acs)
                 || !(s instanceof RecipeUpdateListener rul)
                 || !(acs.getMenu() instanceof RecipeBookMenu<?, ?> menu)
                 || menu.getRecipeBookType() != RecipeBookType.CRAFTING) {
+            if (craftingLike) {
+                // Ajuda a descobrir pelo latest.log por que o painel não apareceu (ex.: outro mod trocou a tela).
+                LOGGER.info("Bedrock UI: sem painel de receitas em {} (menu {}, toque {})",
+                        s.getClass().getName(), acs.getMenu().getClass().getName(), TouchControls.isEnabled());
+            }
             return;
         }
-        int totalW = PANEL_W + GAP + acs.getXSize();
-        int top = (s.height - acs.getYSize()) / 2;
-        if (s.width < totalW + 4 || top < HEADER_H + 4) {
-            return; // tela pequena demais: fica o layout do Java
+        // Celular com a interface grande: a tela "em pixels do jogo" é pequena. Em vez de desistir,
+        // o painel perde colunas e, se faltar altura, a barra de título.
+        int cols = MAX_COLS;
+        while (cols > MIN_COLS && s.width < panelWidth(cols) + GAP + acs.getXSize() + 4) {
+            cols--;
         }
+        int totalW = panelWidth(cols) + GAP + acs.getXSize();
+        int spare = s.height - acs.getYSize();
+        if (s.width < totalW || spare < 0) {
+            LOGGER.info("Bedrock UI: sem painel de receitas, tela pequena ({}x{})", s.width, s.height);
+            return; // nem o inventário do Java cabe: fica o layout do Java
+        }
+        boolean hasHeader = spare >= HEADER_H + 4;
+        int top = hasHeader ? HEADER_H + 2 + (spare - HEADER_H - 2) / 2 : spare / 2;
 
         // Esconde o livro de receitas do Java e o botão dele.
         RecipeBookComponent book = rul.getRecipeBookComponent();
@@ -144,10 +178,12 @@ public final class BedrockCraftingPanel {
         }
 
         int startX = (s.width - totalW) / 2;
-        ((AbstractContainerScreenAccessor) acs).bedrockui$setLeftPos(startX + PANEL_W + GAP);
-        BedrockCraftingPanel panel = new BedrockCraftingPanel(acs, menu, startX, top, totalW);
+        ((AbstractContainerScreenAccessor) acs).bedrockui$setLeftPos(startX + panelWidth(cols) + GAP);
+        ((AbstractContainerScreenAccessor) acs).bedrockui$setTopPos(top);
+        BedrockCraftingPanel panel = new BedrockCraftingPanel(acs, menu, startX, top, totalW, cols, hasHeader);
         panel.search.setValue(query);
         current = panel;
+        LOGGER.info("Bedrock UI: painel de receitas em {} ({}x{}, {} colunas)", s.getClass().getSimpleName(), s.width, s.height, cols);
         panel.refresh();
     }
 
@@ -160,11 +196,11 @@ public final class BedrockCraftingPanel {
     // ------------------------------------------------------------------ X
 
     public int closeX(int size) {
-        return headerX + headerW - size - 3;
+        return headerX + headerW - size - 3; // sem barra: mesmo canto direito, dentro do inventário
     }
 
     public int closeY(int size) {
-        return headerY + (HEADER_H - size) / 2;
+        return hasHeader ? headerY + (HEADER_H - size) / 2 : py + 3;
     }
 
     // ------------------------------------------------------------------ receitas
@@ -263,7 +299,7 @@ public final class BedrockCraftingPanel {
     }
 
     private int maxScroll() {
-        int rows = (entries.size() + COLS - 1) / COLS;
+        int rows = (entries.size() + cols - 1) / cols;
         return Math.max(0, rows - visibleRows());
     }
 
@@ -271,12 +307,12 @@ public final class BedrockCraftingPanel {
     private Entry entryAt(double x, double y) {
         int gx = gridX();
         int gy = gridY();
-        if (x < gx || x >= gx + COLS * CELL || y < gy || y >= gy + visibleRows() * CELL) {
+        if (x < gx || x >= gx + cols * CELL || y < gy || y >= gy + visibleRows() * CELL) {
             return null;
         }
         int col = (int) ((x - gx) / CELL);
         int row = (int) ((y - gy) / CELL) + scroll;
-        int i = row * COLS + col;
+        int i = row * cols + col;
         return i >= 0 && i < entries.size() ? entries.get(i) : null;
     }
 
@@ -289,8 +325,8 @@ public final class BedrockCraftingPanel {
     }
 
     private boolean inside(double x, double y) {
-        boolean inPanel = x >= px && x < px + PANEL_W && y >= py && y < py + ph;
-        boolean inHeader = x >= headerX && x < headerX + headerW && y >= headerY && y < headerY + HEADER_H;
+        boolean inPanel = x >= px && x < px + panelW && y >= py && y < py + ph;
+        boolean inHeader = hasHeader && x >= headerX && x < headerX + headerW && y >= headerY && y < headerY + HEADER_H;
         return inPanel || inHeader;
     }
 
@@ -386,8 +422,10 @@ public final class BedrockCraftingPanel {
     public void renderBackground(GuiGraphics g) {
         Font font = Minecraft.getInstance().font;
         // Barra de título.
-        BedrockStyle.panel(g, headerX, headerY, headerW, HEADER_H);
-        g.drawString(font, title, headerX + (headerW - font.width(title)) / 2, headerY + 5, 0xFF3F3F3F, false);
+        if (hasHeader) {
+            BedrockStyle.panel(g, headerX, headerY, headerW, HEADER_H);
+            g.drawString(font, title, headerX + (headerW - font.width(title)) / 2, headerY + 5, 0xFF3F3F3F, false);
+        }
 
         // Abas (a selecionada "encosta" no painel).
         for (int i = 0; i < TABS.size(); i++) {
@@ -396,7 +434,7 @@ public final class BedrockCraftingPanel {
             BedrockStyle.tab(g, px, ty, TAB_W + (sel ? 4 : 0), TAB_H - 2, sel);
         }
         // Painel das receitas.
-        BedrockStyle.panel(g, px + TAB_W, py, PANEL_W - TAB_W, ph);
+        BedrockStyle.panel(g, px + TAB_W, py, panelW - TAB_W, ph);
     }
 
     /** Ícones e receitas (por cima de tudo). */
@@ -420,8 +458,8 @@ public final class BedrockCraftingPanel {
         int gy = gridY();
         int rows = visibleRows();
         for (int r = 0; r < rows; r++) {
-            for (int c = 0; c < COLS; c++) {
-                int i = (r + scroll) * COLS + c;
+            for (int c = 0; c < cols; c++) {
+                int i = (r + scroll) * cols + c;
                 int cx = gx + c * CELL;
                 int cy = gy + r * CELL;
                 if (i >= entries.size()) {
@@ -438,13 +476,13 @@ public final class BedrockCraftingPanel {
         search.render(g, mouseX, mouseY, 0);
         if (entries.isEmpty() && !search.getValue().isBlank()) {
             Component none = Component.translatable("bedrockui.search.none");
-            g.drawString(font, none, gx + (COLS * CELL - font.width(none)) / 2, gy + 4, 0xFF3F3F3F, false);
+            g.drawString(font, none, gx + (cols * CELL - font.width(none)) / 2, gy + 4, 0xFF3F3F3F, false);
         }
 
         // Barrinha de rolagem.
         int max = maxScroll();
         if (max > 0) {
-            int trackX = gx + COLS * CELL + 1;
+            int trackX = gx + cols * CELL + 1;
             int trackH = rows * CELL;
             int barH = Math.max(10, trackH * rows / (rows + max));
             int barY = gy + (trackH - barH) * scroll / max;
